@@ -4,6 +4,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { AlarmClock, Plus, ShieldCheck } from 'lucide-react';
 import { Alarm } from './types/alarm';
 import { loadAlarms, saveAlarms } from './services/storage';
+import { isAndroidNative, NativeAlarm } from './services/nativeAlarm';
 import {
   formatCountdown,
   getNextAlarmDate,
@@ -28,31 +29,55 @@ export const App: React.FC = () => {
     window.setTimeout(() => setToast(null), 3200);
   };
 
-  // Load persisted alarms on boot
+  // Load persisted alarms on boot and check if launched from a ringing Android alarm
   useEffect(() => {
-    loadAlarms().then((loaded) => {
+    loadAlarms().then(async (loaded) => {
       setAlarms(loaded);
       syncNativeNotifications(loaded);
+
+      if (isAndroidNative()) {
+        try {
+          const { alarmId } = await NativeAlarm.getPendingTriggeredAlarm();
+          if (alarmId) {
+            const found = loaded.find((a) => a.id === alarmId);
+            if (found) setRingingAlarm(found);
+          }
+        } catch {
+          // Ignore if plugin unavailable
+        }
+      }
     });
   }, []);
 
-  // Listen for native notification taps to launch the mission screen
+  // Listen for native Android lock-screen alarm triggers & notification taps
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
-    const listenerPromise = LocalNotifications.addListener(
+
+    const openAlarmById = (alarmId?: string) => {
+      if (!alarmId) return;
+      setAlarms((current) => {
+        const found = current.find((a) => a.id === alarmId);
+        if (found) setRingingAlarm(found);
+        return current;
+      });
+    };
+
+    const notifListener = LocalNotifications.addListener(
       'localNotificationActionPerformed',
       (action) => {
-        const alarmId = action.notification.extra?.alarmId as string | undefined;
-        if (!alarmId) return;
-        setAlarms((current) => {
-          const found = current.find((a) => a.id === alarmId);
-          if (found) setRingingAlarm(found);
-          return current;
-        });
+        openAlarmById(action.notification.extra?.alarmId as string | undefined);
       }
     );
+
+    const nativeListener = isAndroidNative()
+      ? NativeAlarm.addListener('alarmTriggered', ({ alarmId }) => {
+          openAlarmById(alarmId);
+        })
+      : null;
+
     return () => {
-      listenerPromise.then((h) => h.remove()).catch(() => undefined);
+      notifListener.then((h) => h.remove()).catch(() => undefined);
+      nativeListener?.then((h) => h.remove()).catch(() => undefined);
     };
   }, []);
 

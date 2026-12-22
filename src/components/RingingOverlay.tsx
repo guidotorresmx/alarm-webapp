@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { AlarmClock, Moon } from 'lucide-react';
 import { Alarm } from '../types/alarm';
 import { alarmAudio } from '../services/audio';
+import { isAndroidNative, stopNativeRinging } from '../services/nativeAlarm';
 import { StandardMission } from '../missions/StandardMission';
 import { ShakeMission } from '../missions/ShakeMission';
 import { MathMission } from '../missions/MathMission';
@@ -20,7 +21,11 @@ export const RingingOverlay: React.FC<Props> = ({
   onSnooze,
 }) => {
   useEffect(() => {
-    alarmAudio.start(alarm.soundId, alarm.vibrate);
+    // On Android native, AlarmRingService plays USAGE_ALARM audio when triggered
+    // from background; play Web Audio in browser/web preview or test mode.
+    if (!isAndroidNative()) {
+      alarmAudio.start(alarm.soundId, alarm.vibrate);
+    }
     return () => {
       alarmAudio.stop();
     };
@@ -28,11 +33,13 @@ export const RingingOverlay: React.FC<Props> = ({
 
   const handleComplete = () => {
     alarmAudio.stop();
+    stopNativeRinging();
     onDismiss();
   };
 
   const handleSnooze = () => {
     alarmAudio.stop();
+    stopNativeRinging();
     onSnooze();
   };
 

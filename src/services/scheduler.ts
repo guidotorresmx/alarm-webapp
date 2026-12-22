@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Alarm } from '../types/alarm';
+import { isAndroidNative, NativeAlarm } from './nativeAlarm';
 
 /**
  * Computes the next trigger Date for a given alarm.
@@ -53,12 +54,36 @@ function hashAlarmId(id: string): number {
 }
 
 /**
- * Syncs enabled alarms to Capacitor LocalNotifications on Android/iOS.
- * Note: For true lock-screen full-screen ringing when killed on Android 12+,
- * see ARCHITECTURE.md for the custom NativeAlarmBridge (AlarmManager + ForegroundService).
+ * Syncs enabled alarms to Android's native AlarmManager (via NativeAlarmPlugin)
+ * for true lock-screen ringing, or Capacitor LocalNotifications on iOS.
  */
 export async function syncNativeNotifications(alarms: Alarm[]): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
+
+  if (isAndroidNative()) {
+    try {
+      const perms = await LocalNotifications.checkPermissions();
+      if (perms.display !== 'granted') {
+        await LocalNotifications.requestPermissions();
+      }
+      for (const alarm of alarms) {
+        const nextDate = getNextAlarmDate(alarm);
+        if (alarm.enabled && nextDate) {
+          await NativeAlarm.scheduleAlarm({
+            id: alarm.id,
+            triggerAtMillis: nextDate.getTime(),
+            label: alarm.label || 'WakePulse Alarm',
+            vibrate: alarm.vibrate,
+          });
+        } else {
+          await NativeAlarm.cancelAlarm({ id: alarm.id });
+        }
+      }
+      return;
+    } catch (err) {
+      console.warn('NativeAlarm sync failed, falling back to LocalNotifications:', err);
+    }
+  }
 
   try {
     const perms = await LocalNotifications.checkPermissions();
