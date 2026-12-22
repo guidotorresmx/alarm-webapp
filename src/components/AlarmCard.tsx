@@ -3,6 +3,7 @@ import {
   Bell,
   Calculator,
   Camera,
+  Dumbbell,
   Play,
   QrCode,
   Shield,
@@ -10,7 +11,7 @@ import {
   Trash2,
   Pencil,
 } from 'lucide-react';
-import { Alarm, DAY_LABELS } from '../types/alarm';
+import { Alarm, DAY_LABELS, EXERCISE_META } from '../types/alarm';
 import { formatCountdown, getNextAlarmDate } from '../services/scheduler';
 
 interface Props {
@@ -47,6 +48,14 @@ function getMissionBadge(alarm: Alarm) {
         icon: <Camera size={13} />,
         label: `Photo: ${alarm.mission.targetLabel}`,
         cls: 'badge-photo',
+      };
+    case 'exercise':
+      return {
+        icon: <Dumbbell size={13} />,
+        label: `${EXERCISE_META[alarm.mission.exercise].name.split(' ')[0]} ×${
+          alarm.mission.targetReps
+        }`,
+        cls: 'badge-exercise',
       };
     default:
       return {

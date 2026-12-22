@@ -12,6 +12,7 @@ import { ShakeMission } from '../missions/ShakeMission';
 import { MathMission } from '../missions/MathMission';
 import { QrMission } from '../missions/QrMission';
 import { PhotoMission } from '../missions/PhotoMission';
+import { ExerciseMission } from '../missions/ExerciseMission';
 
 interface Props {
   alarm: Alarm;
@@ -83,6 +84,9 @@ export const RingingOverlay: React.FC<Props> = ({
         )}
         {alarm.mission.type === 'photo' && (
           <PhotoMission config={alarm.mission} onComplete={handleComplete} />
+        )}
+        {alarm.mission.type === 'exercise' && (
+          <ExerciseMission config={alarm.mission} onComplete={handleComplete} />
         )}
       </div>
 

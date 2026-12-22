@@ -19,6 +19,7 @@
     "@capacitor/local-notifications": "^5.0.7",
     "@capacitor/motion": "^5.0.7",
     "@capacitor/preferences": "^5.0.7",
+    "@mediapipe/tasks-vision": "^1.5.0",
     "jsqr": "^1.4.0",
     "lucide-react": "^0.378.0",
     "qrcode": "^1.5.4",

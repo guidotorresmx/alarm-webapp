@@ -6,6 +6,7 @@ import {
   Calculator,
   Camera as CameraIcon,
   Download,
+  Dumbbell,
   QrCode,
   ScanLine,
   Smartphone,
@@ -17,6 +18,9 @@ import {
   AlarmSoundId,
   DAY_NAMES,
   DEFAULT_MISSIONS,
+  EXERCISE_META,
+  ExerciseKind,
+  ExerciseTrackingMode,
   MissionConfig,
   MissionType,
 } from '../types/alarm';
@@ -47,6 +51,7 @@ const MISSION_OPTIONS: Array<{
   { type: 'math', label: 'Math', icon: <Calculator size={16} /> },
   { type: 'qr', label: 'QR Scan', icon: <QrCode size={16} /> },
   { type: 'photo', label: 'Photo', icon: <CameraIcon size={16} /> },
+  { type: 'exercise', label: 'Exercise', icon: <Dumbbell size={16} /> },
 ];
 
 const SOUNDS: Array<{ id: AlarmSoundId; name: string }> = [
@@ -527,6 +532,62 @@ export const AlarmModal: React.FC<Props> = ({
             </div>
           )}
 
+          {mission.type === 'exercise' && (
+            <div className="sub-panel">
+              <div className="form-group">
+                <label>Workout Type</label>
+                <select
+                  className="select-input"
+                  value={mission.exercise}
+                  onChange={(e) =>
+                    setMission({
+                      ...mission,
+                      exercise: e.target.value as ExerciseKind,
+                    })
+                  }
+                >
+                  {(Object.keys(EXERCISE_META) as ExerciseKind[]).map((key) => (
+                    <option key={key} value={key}>
+                      {EXERCISE_META[key].name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-row">
+                <label>Tracking Mode</label>
+                <select
+                  className="select-input"
+                  value={mission.mode}
+                  onChange={(e) =>
+                    setMission({
+                      ...mission,
+                      mode: e.target.value as ExerciseTrackingMode,
+                    })
+                  }
+                >
+                  <option value="camera">Camera AI (MediaPipe Pose)</option>
+                  <option value="sensor">Phone Sensor (Dark Room)</option>
+                </select>
+              </div>
+              <div className="form-row">
+                <label>Target Reps: {mission.targetReps}</label>
+                <input
+                  type="range"
+                  min={5}
+                  max={50}
+                  step={5}
+                  value={mission.targetReps}
+                  onChange={(e) =>
+                    setMission({
+                      ...mission,
+                      targetReps: Number(e.target.value),
+                    })
+                  }
+                />
+              </div>
+            </div>
+          )}
+
           <div className="form-two-col">
             <div className="form-group">
               <label>Alarm Sound</label>
@@ -570,7 +631,63 @@ export const AlarmModal: React.FC<Props> = ({
 
           <div className="sub-panel">
             <div className="panel-title">Anti-Cheat Wake-Up Guard</div>
-            <div className="form-two-col">
+            {mission.type === 'exercise' && (
+            <div className="sub-panel">
+              <div className="form-group">
+                <label>Workout Type</label>
+                <select
+                  className="select-input"
+                  value={mission.exercise}
+                  onChange={(e) =>
+                    setMission({
+                      ...mission,
+                      exercise: e.target.value as ExerciseKind,
+                    })
+                  }
+                >
+                  {(Object.keys(EXERCISE_META) as ExerciseKind[]).map((key) => (
+                    <option key={key} value={key}>
+                      {EXERCISE_META[key].name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-row">
+                <label>Tracking Mode</label>
+                <select
+                  className="select-input"
+                  value={mission.mode}
+                  onChange={(e) =>
+                    setMission({
+                      ...mission,
+                      mode: e.target.value as ExerciseTrackingMode,
+                    })
+                  }
+                >
+                  <option value="camera">Camera AI (MediaPipe Pose)</option>
+                  <option value="sensor">Phone Sensor (Dark Room)</option>
+                </select>
+              </div>
+              <div className="form-row">
+                <label>Target Reps: {mission.targetReps}</label>
+                <input
+                  type="range"
+                  min={5}
+                  max={50}
+                  step={5}
+                  value={mission.targetReps}
+                  onChange={(e) =>
+                    setMission({
+                      ...mission,
+                      targetReps: Number(e.target.value),
+                    })
+                  }
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="form-two-col">
               <div className="form-group">
                 <label>Max Snoozes</label>
                 <select
