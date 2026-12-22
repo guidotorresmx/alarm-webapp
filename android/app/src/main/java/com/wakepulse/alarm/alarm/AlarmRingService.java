@@ -64,15 +64,21 @@ public class AlarmRingService extends Service {
 
         createNotificationChannel();
         Notification notification = buildFullScreenNotification(alarmId, label);
-        startForeground(NOTIFICATION_ID, notification);
+        try {
+            startForeground(NOTIFICATION_ID, notification);
+        } catch (Exception ignored) {
+        }
 
         startAlarmPlayback(shouldVibrate);
 
-        // Also launch MainActivity directly for lock-screen mission UI
-        Intent launchIntent = new Intent(this, MainActivity.class);
-        launchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        launchIntent.putExtra(EXTRA_ALARM_ID, alarmId);
-        startActivity(launchIntent);
+        // Also launch MainActivity directly if allowed by OS
+        try {
+            Intent launchIntent = new Intent(this, MainActivity.class);
+            launchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            launchIntent.putExtra(EXTRA_ALARM_ID, alarmId);
+            startActivity(launchIntent);
+        } catch (Exception ignored) {
+        }
 
         return START_STICKY;
     }
