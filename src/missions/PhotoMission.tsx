@@ -15,6 +15,7 @@ import {
   ImageMatchResult,
 } from '../services/imageMatch';
 import { CameraStreamHandle, startRearCamera } from '../services/qrScanner';
+import { loadReferencePhoto } from '../services/photoStore';
 
 interface Props {
   config: PhotoMissionConfig;
@@ -30,11 +31,22 @@ export const PhotoMission: React.FC<Props> = ({ config, onComplete }) => {
   const [supportsTorch, setSupportsTorch] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const [ghostOpacity, setGhostOpacity] = useState(0.42);
+  const [resolvedRef, setResolvedRef] = useState<string>('');
   const [captured, setCaptured] = useState<string | null>(null);
   const [result, setResult] = useState<ImageMatchResult | null>(null);
   const [status, setStatus] = useState(
     `Align viewfinder with "${config.targetLabel}" and capture`
   );
+
+  useEffect(() => {
+    let active = true;
+    loadReferencePhoto(config.referenceImage).then((url) => {
+      if (active) setResolvedRef(url);
+    });
+    return () => {
+      active = false;
+    };
+  }, [config.referenceImage]);
 
   useEffect(() => {
     let active = true;
@@ -75,14 +87,14 @@ export const PhotoMission: React.FC<Props> = ({ config, onComplete }) => {
 
   const evaluatePhoto = async (dataUrl: string) => {
     setCaptured(dataUrl);
-    if (!config.referenceImage) {
+    if (!resolvedRef) {
       setStatus('No reference photo was saved — unlocking alarm.');
       setTimeout(onComplete, 400);
       return;
     }
 
     try {
-      const match = await compareImagesDetailed(config.referenceImage, dataUrl);
+      const match = await compareImagesDetailed(resolvedRef, dataUrl);
       setResult(match);
       const pct = Math.round(match.overall * 100);
       const reqPct = Math.round(config.similarityThreshold * 100);
@@ -152,15 +164,15 @@ export const PhotoMission: React.FC<Props> = ({ config, onComplete }) => {
       {/* Live viewfinder with translucent reference ghost overlay */}
       <div className="camera-frame photo-viewfinder">
         <video ref={videoRef} playsInline muted className="camera-video" />
-        {config.referenceImage && (
+        {resolvedRef && (
           <img
-            src={config.referenceImage}
+            src={resolvedRef}
             alt="Ghost alignment overlay"
             className="ghost-overlay"
             style={{ opacity: cameraActive ? ghostOpacity : 0.85 }}
           />
         )}
-        {!cameraActive && !config.referenceImage && (
+        {!cameraActive && !resolvedRef && (
           <div className="camera-placeholder">
             <CameraIcon size={28} />
             <span>No Reference Photo</span>
@@ -178,7 +190,7 @@ export const PhotoMission: React.FC<Props> = ({ config, onComplete }) => {
         )}
       </div>
 
-      {cameraActive && config.referenceImage && (
+      {cameraActive && resolvedRef && (
         <div className="ghost-slider-row">
           <Layers size={14} />
           <span>Overlay</span>
@@ -217,8 +229,8 @@ export const PhotoMission: React.FC<Props> = ({ config, onComplete }) => {
         <div className="photo-compare-grid">
           <div className="photo-slot">
             <span className="photo-slot-label">Reference</span>
-            {config.referenceImage ? (
-              <img src={config.referenceImage} alt="Reference target" />
+            {resolvedRef ? (
+              <img src={resolvedRef} alt="Reference target" />
             ) : (
               <div className="photo-empty">None</div>
             )}
@@ -246,10 +258,10 @@ export const PhotoMission: React.FC<Props> = ({ config, onComplete }) => {
         {cameraActive ? 'Capture & Verify' : 'Take Photo'}
       </button>
 
-      {config.referenceImage && (
+      {resolvedRef && (
         <button
           className="secondary-btn"
-          onClick={() => evaluatePhoto(config.referenceImage)}
+          onClick={() => evaluatePhoto(resolvedRef)}
         >
           <CheckCircle2 size={15} />
           Simulate Matching Photo

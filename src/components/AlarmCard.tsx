@@ -5,6 +5,7 @@ import {
   Camera,
   Play,
   QrCode,
+  Shield,
   Smartphone,
   Trash2,
   Pencil,
@@ -98,6 +99,12 @@ export const AlarmCard: React.FC<Props> = ({
             {badge.icon}
             {badge.label}
           </span>
+          {(alarm.volumeLock || (alarm.wakeUpCheckMinutes ?? 0) > 0) && (
+            <span className="guard-tag" title="Anti-Cheat Guard active">
+              <Shield size={11} />
+              Guard
+            </span>
+          )}
           <div className="day-pills">
             {alarm.days.length === 0 ? (
               <span className="once-tag">Once</span>

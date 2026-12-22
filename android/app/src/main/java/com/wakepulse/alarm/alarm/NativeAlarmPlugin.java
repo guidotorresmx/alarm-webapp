@@ -17,6 +17,11 @@ import com.wakepulse.alarm.MainActivity;
 public class NativeAlarmPlugin extends Plugin {
     private static NativeAlarmPlugin activeInstance;
     private static String pendingAlarmId;
+    private static volatile boolean volumeLocked = false;
+
+    public static boolean isVolumeLocked() {
+        return volumeLocked;
+    }
 
     @Override
     public void load() {
@@ -79,6 +84,13 @@ public class NativeAlarmPlugin extends Plugin {
         stopIntent.setAction(AlarmRingService.ACTION_STOP);
         context.startService(stopIntent);
         pendingAlarmId = null;
+        volumeLocked = false;
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setVolumeLock(PluginCall call) {
+        volumeLocked = Boolean.TRUE.equals(call.getBoolean("locked", false));
         call.resolve();
     }
 

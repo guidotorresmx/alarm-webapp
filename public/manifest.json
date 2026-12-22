@@ -1,0 +1,17 @@
+{
+  "name": "WakePulse Alarm — guidotorres.mx",
+  "short_name": "WakePulse",
+  "description": "Alarm WebApp + Capacitor with Shake, QR, Photo, and Math missions",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07080d",
+  "theme_color": "#07080d",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

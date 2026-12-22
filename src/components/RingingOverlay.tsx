@@ -2,7 +2,11 @@ import React, { useEffect } from 'react';
 import { AlarmClock, Moon } from 'lucide-react';
 import { Alarm } from '../types/alarm';
 import { alarmAudio } from '../services/audio';
-import { isAndroidNative, stopNativeRinging } from '../services/nativeAlarm';
+import {
+  isAndroidNative,
+  setNativeVolumeLock,
+  stopNativeRinging,
+} from '../services/nativeAlarm';
 import { StandardMission } from '../missions/StandardMission';
 import { ShakeMission } from '../missions/ShakeMission';
 import { MathMission } from '../missions/MathMission';
@@ -21,27 +25,38 @@ export const RingingOverlay: React.FC<Props> = ({
   onSnooze,
 }) => {
   useEffect(() => {
-    // On Android native, AlarmRingService plays USAGE_ALARM audio when triggered
-    // from background; play Web Audio in browser/web preview or test mode.
+    if (alarm.volumeLock) {
+      setNativeVolumeLock(true);
+    }
     if (!isAndroidNative()) {
       alarmAudio.start(alarm.soundId, alarm.vibrate);
     }
     return () => {
       alarmAudio.stop();
+      setNativeVolumeLock(false);
     };
-  }, [alarm.soundId, alarm.vibrate]);
+  }, [alarm.soundId, alarm.vibrate, alarm.volumeLock]);
 
   const handleComplete = () => {
     alarmAudio.stop();
+    setNativeVolumeLock(false);
     stopNativeRinging();
     onDismiss();
   };
 
   const handleSnooze = () => {
     alarmAudio.stop();
+    setNativeVolumeLock(false);
     stopNativeRinging();
     onSnooze();
   };
+
+  const maxSnoozes = alarm.maxSnoozes ?? 0;
+  const snoozesUsed = alarm.snoozesUsed ?? 0;
+  const canSnooze =
+    alarm.snoozeMinutes > 0 && (maxSnoozes === 0 || snoozesUsed < maxSnoozes);
+  const remainingSnoozes =
+    maxSnoozes > 0 ? Math.max(0, maxSnoozes - snoozesUsed) : null;
 
   return (
     <div className="ringing-overlay">
@@ -72,9 +87,17 @@ export const RingingOverlay: React.FC<Props> = ({
       </div>
 
       {alarm.snoozeMinutes > 0 && (
-        <button className="snooze-btn" onClick={handleSnooze}>
+        <button
+          className="snooze-btn"
+          onClick={handleSnooze}
+          disabled={!canSnooze}
+        >
           <Moon size={16} />
-          Snooze {alarm.snoozeMinutes} min
+          {canSnooze
+            ? `Snooze ${alarm.snoozeMinutes} min${
+                remainingSnoozes !== null ? ` (${remainingSnoozes} left)` : ''
+              }`
+            : 'No snoozes left'}
         </button>
       )}
     </div>

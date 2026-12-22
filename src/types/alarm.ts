@@ -45,6 +45,10 @@ export interface Alarm {
   enabled: boolean;
   days: number[]; // 0 = Sun, 1 = Mon, ..., 6 = Sat. Empty = one-time
   snoozeMinutes: number;
+  maxSnoozes?: number; // 0 = unlimited, 1-3 = hard cap
+  snoozesUsed?: number;
+  volumeLock?: boolean; // Prevents volume-down silence on Android while ringing
+  wakeUpCheckMinutes?: number; // 0 = off, e.g. 5 = "Are you awake?" check after dismiss
   soundId: AlarmSoundId;
   vibrate: boolean;
   mission: MissionConfig;

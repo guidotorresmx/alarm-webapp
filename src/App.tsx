@@ -5,6 +5,7 @@ import { AlarmClock, Plus, ShieldCheck } from 'lucide-react';
 import { Alarm } from './types/alarm';
 import { loadAlarms, saveAlarms } from './services/storage';
 import { isAndroidNative, NativeAlarm } from './services/nativeAlarm';
+import { deleteReferencePhoto } from './services/photoStore';
 import {
   formatCountdown,
   getNextAlarmDate,
@@ -20,6 +21,10 @@ export const App: React.FC = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingAlarm, setEditingAlarm] = useState<Alarm | null>(null);
   const [ringingAlarm, setRingingAlarm] = useState<Alarm | null>(null);
+  const [wakeUpCheck, setWakeUpCheck] = useState<{
+    alarm: Alarm;
+    dueAt: number;
+  } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const platform = Capacitor.getPlatform();
@@ -124,6 +129,20 @@ export const App: React.FC = () => {
     return () => window.clearInterval(id);
   }, []);
 
+  // Anti-cheat Wake-Up Check timer: re-triggers alarm if user doesn't confirm awake
+  useEffect(() => {
+    if (!wakeUpCheck) return;
+    const remainingMs = Math.max(0, wakeUpCheck.dueAt - Date.now());
+    const timer = window.setTimeout(() => {
+      setRingingAlarm({
+        ...wakeUpCheck.alarm,
+        label: `${wakeUpCheck.alarm.label} (Wake-Up Check!)`,
+      });
+      setWakeUpCheck(null);
+    }, remainingMs);
+    return () => window.clearTimeout(timer);
+  }, [wakeUpCheck]);
+
   const persist = (next: Alarm[]) => {
     setAlarms(next);
     saveAlarms(next);
@@ -149,6 +168,10 @@ export const App: React.FC = () => {
   };
 
   const handleDelete = (id: string) => {
+    const target = alarms.find((a) => a.id === id);
+    if (target?.mission.type === 'photo') {
+      deleteReferencePhoto(target.mission.referenceImage);
+    }
     persist(alarms.filter((a) => a.id !== id));
     showToast('Alarm deleted');
   };
@@ -165,9 +188,10 @@ export const App: React.FC = () => {
       ...ringingAlarm,
       id: `snooze-${Date.now()}`,
       time: `${hh}:${mm}`,
-      label: `${ringingAlarm.label} (Snoozed)`,
+      label: `${ringingAlarm.label.replace(/ \(Snoozed\)$/, '')} (Snoozed)`,
       days: [],
       enabled: true,
+      snoozesUsed: (ringingAlarm.snoozesUsed ?? 0) + 1,
     };
 
     persist([...alarms, snoozeAlarm]);
@@ -203,8 +227,10 @@ export const App: React.FC = () => {
       <header className="hero-header">
         <div className="brand-row">
           <div className="brand-title">
-            <AlarmClock size={20} />
-            <span>WakePulse</span>
+            <img src="/icon.svg" alt="WakePulse" className="brand-logo-img" />
+            <span>
+              Wake<span className="text-gradient">Pulse</span>
+            </span>
           </div>
           <span className="platform-pill">
             <ShieldCheck size={13} />
@@ -226,6 +252,28 @@ export const App: React.FC = () => {
           )}
         </div>
       </header>
+
+      {wakeUpCheck && (
+        <div className="wakeup-check-banner">
+          <div>
+            <strong>Are you awake?</strong>
+            <span>
+              Confirm within{' '}
+              {Math.max(1, Math.ceil((wakeUpCheck.dueAt - now.getTime()) / 60000))}{' '}
+              min or alarm re-rings
+            </span>
+          </div>
+          <button
+            className="primary-btn"
+            onClick={() => {
+              setWakeUpCheck(null);
+              showToast('Confirmed awake — have a great day!');
+            }}
+          >
+            I&apos;m Up!
+          </button>
+        </div>
+      )}
 
       <main className="alarm-list">
         {alarms.length === 0 ? (
@@ -250,6 +298,13 @@ export const App: React.FC = () => {
           ))
         )}
       </main>
+
+      <footer className="site-credit">
+        Built by{' '}
+        <a href="https://guidotorres.mx" target="_blank" rel="noreferrer">
+          guidotorres.mx
+        </a>
+      </footer>
 
       <button
         className="fab"
@@ -277,8 +332,20 @@ export const App: React.FC = () => {
         <RingingOverlay
           alarm={ringingAlarm}
           onDismiss={() => {
+            const dismissed = ringingAlarm;
             setRingingAlarm(null);
-            showToast('Mission complete — alarm dismissed!');
+            if ((dismissed.wakeUpCheckMinutes ?? 0) > 0) {
+              setWakeUpCheck({
+                alarm: dismissed,
+                dueAt:
+                  Date.now() + (dismissed.wakeUpCheckMinutes ?? 5) * 60_000,
+              });
+              showToast(
+                `Mission complete — confirm awake within ${dismissed.wakeUpCheckMinutes} min`
+              );
+            } else {
+              showToast('Mission complete — alarm dismissed!');
+            }
           }}
           onSnooze={handleSnooze}
         />

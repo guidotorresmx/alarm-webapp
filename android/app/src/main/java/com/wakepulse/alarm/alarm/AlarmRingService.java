@@ -12,7 +12,9 @@ import android.media.MediaPlayer;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 
@@ -32,6 +34,20 @@ public class AlarmRingService extends Service {
 
     private MediaPlayer mediaPlayer;
     private Vibrator vibrator;
+    private final Handler fadeHandler = new Handler(Looper.getMainLooper());
+    private float currentVolume = 0.15f;
+    private final Runnable fadeRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (mediaPlayer != null && mediaPlayer.isPlaying()) {
+                currentVolume = Math.min(1.0f, currentVolume + 0.05f);
+                mediaPlayer.setVolume(currentVolume, currentVolume);
+                if (currentVolume < 1.0f) {
+                    fadeHandler.postDelayed(this, 1500);
+                }
+            }
+        }
+    };
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -125,7 +141,10 @@ public class AlarmRingService extends Service {
             );
             mediaPlayer.setLooping(true);
             mediaPlayer.prepare();
+            currentVolume = 0.15f;
+            mediaPlayer.setVolume(currentVolume, currentVolume);
             mediaPlayer.start();
+            fadeHandler.postDelayed(fadeRunnable, 1500);
         } catch (Exception ignored) {
         }
 
@@ -143,6 +162,7 @@ public class AlarmRingService extends Service {
     }
 
     private void stopAlarmPlayback() {
+        fadeHandler.removeCallbacks(fadeRunnable);
         if (mediaPlayer != null) {
             try {
                 if (mediaPlayer.isPlaying()) mediaPlayer.stop();

@@ -74,6 +74,8 @@ export async function syncNativeNotifications(alarms: Alarm[]): Promise<void> {
             triggerAtMillis: nextDate.getTime(),
             label: alarm.label || 'WakePulse Alarm',
             vibrate: alarm.vibrate,
+            soundId: alarm.soundId,
+            volumeLock: Boolean(alarm.volumeLock),
           });
         } else {
           await NativeAlarm.cancelAlarm({ id: alarm.id });

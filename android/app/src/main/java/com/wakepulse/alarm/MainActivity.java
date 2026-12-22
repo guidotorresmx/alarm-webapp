@@ -3,6 +3,7 @@ package com.wakepulse.alarm;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.WindowManager;
 
 import com.getcapacitor.BridgeActivity;
@@ -23,6 +24,16 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         handleAlarmIntent(intent);
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (NativeAlarmPlugin.isVolumeLocked() &&
+            (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
+             keyCode == KeyEvent.KEYCODE_VOLUME_MUTE)) {
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
     }
 
     private void enableLockScreenWake() {

@@ -6,11 +6,15 @@ export interface NativeAlarmPluginInterface {
     triggerAtMillis: number;
     label: string;
     vibrate: boolean;
+    soundId?: string;
+    volumeLock?: boolean;
   }): Promise<{ scheduled: boolean }>;
 
   cancelAlarm(options: { id: string }): Promise<void>;
 
   stopRinging(): Promise<void>;
+
+  setVolumeLock(options: { locked: boolean }): Promise<void>;
 
   getPendingTriggeredAlarm(): Promise<{ alarmId: string | null }>;
 
@@ -33,5 +37,14 @@ export async function stopNativeRinging(): Promise<void> {
     await NativeAlarm.stopRinging();
   } catch (err) {
     console.warn('NativeAlarm.stopRinging failed:', err);
+  }
+}
+
+export async function setNativeVolumeLock(locked: boolean): Promise<void> {
+  if (!isAndroidNative()) return;
+  try {
+    await NativeAlarm.setVolumeLock({ locked });
+  } catch {
+    // Ignore if unsupported
   }
 }

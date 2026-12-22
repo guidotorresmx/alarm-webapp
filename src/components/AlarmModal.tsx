@@ -26,6 +26,10 @@ import {
   decodeCodeFromVideo,
   startRearCamera,
 } from '../services/qrScanner';
+import {
+  loadReferencePhoto,
+  saveReferencePhoto,
+} from '../services/photoStore';
 
 interface Props {
   initialAlarm: Alarm | null;
@@ -65,6 +69,15 @@ export const AlarmModal: React.FC<Props> = ({
   const [snoozeMinutes, setSnoozeMinutes] = useState(
     initialAlarm?.snoozeMinutes ?? 5
   );
+  const [maxSnoozes, setMaxSnoozes] = useState(
+    initialAlarm?.maxSnoozes ?? 2
+  );
+  const [volumeLock, setVolumeLock] = useState(
+    initialAlarm?.volumeLock ?? true
+  );
+  const [wakeUpCheckMinutes, setWakeUpCheckMinutes] = useState(
+    initialAlarm?.wakeUpCheckMinutes ?? 5
+  );
   const [soundId, setSoundId] = useState<AlarmSoundId>(
     initialAlarm?.soundId ?? 'pulse'
   );
@@ -72,6 +85,7 @@ export const AlarmModal: React.FC<Props> = ({
   const [mission, setMission] = useState<MissionConfig>(
     initialAlarm?.mission ?? { ...DEFAULT_MISSIONS.shake }
   );
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string>('');
 
   // QR Scan-to-Register & Printable QR state
   const [scanningQr, setScanningQr] = useState(false);
@@ -147,6 +161,21 @@ export const AlarmModal: React.FC<Props> = ({
       .catch(() => setQrPreviewUrl(null));
   }, [mission]);
 
+  // Resolve saved reference photo preview (fs:// or data URL)
+  useEffect(() => {
+    if (mission.type !== 'photo' || !mission.referenceImage) {
+      setPhotoPreviewUrl('');
+      return;
+    }
+    let active = true;
+    loadReferencePhoto(mission.referenceImage).then((url) => {
+      if (active) setPhotoPreviewUrl(url);
+    });
+    return () => {
+      active = false;
+    };
+  }, [mission]);
+
   const toggleDay = (dayIndex: number) => {
     setDays((prev) =>
       prev.includes(dayIndex)
@@ -188,19 +217,29 @@ export const AlarmModal: React.FC<Props> = ({
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setScanningQr(false);
+    const id = initialAlarm?.id ?? `alarm-${Date.now()}`;
+    let finalMission = mission;
+    if (mission.type === 'photo' && mission.referenceImage) {
+      const storedRef = await saveReferencePhoto(id, mission.referenceImage);
+      finalMission = { ...mission, referenceImage: storedRef };
+    }
     const alarm: Alarm = {
-      id: initialAlarm?.id ?? `alarm-${Date.now()}`,
+      id,
       time,
       label: label.trim() || 'Alarm',
       enabled: initialAlarm?.enabled ?? true,
       days,
       snoozeMinutes,
+      maxSnoozes,
+      snoozesUsed: 0,
+      volumeLock,
+      wakeUpCheckMinutes,
       soundId,
       vibrate,
-      mission,
+      mission: finalMission,
     };
     onSave(alarm);
   };
@@ -477,9 +516,9 @@ export const AlarmModal: React.FC<Props> = ({
                     ? 'Change Reference Photo'
                     : 'Capture / Upload Reference Photo'}
                 </button>
-                {mission.referenceImage && (
+                {photoPreviewUrl && (
                   <img
-                    src={mission.referenceImage}
+                    src={photoPreviewUrl}
                     alt="Reference preview"
                     className="photo-thumb"
                   />
@@ -529,14 +568,55 @@ export const AlarmModal: React.FC<Props> = ({
             </div>
           </div>
 
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={vibrate}
-              onChange={(e) => setVibrate(e.target.checked)}
-            />
-            <span>Vibrate while ringing</span>
-          </label>
+          <div className="sub-panel">
+            <div className="panel-title">Anti-Cheat Wake-Up Guard</div>
+            <div className="form-two-col">
+              <div className="form-group">
+                <label>Max Snoozes</label>
+                <select
+                  className="select-input"
+                  value={maxSnoozes}
+                  onChange={(e) => setMaxSnoozes(Number(e.target.value))}
+                >
+                  <option value={0}>Unlimited</option>
+                  <option value={1}>Max 1</option>
+                  <option value={2}>Max 2</option>
+                  <option value={3}>Max 3</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Wake-Up Check</label>
+                <select
+                  className="select-input"
+                  value={wakeUpCheckMinutes}
+                  onChange={(e) =>
+                    setWakeUpCheckMinutes(Number(e.target.value))
+                  }
+                >
+                  <option value={0}>Off</option>
+                  <option value={3}>After 3 min</option>
+                  <option value={5}>After 5 min</option>
+                  <option value={10}>After 10 min</option>
+                </select>
+              </div>
+            </div>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={volumeLock}
+                onChange={(e) => setVolumeLock(e.target.checked)}
+              />
+              <span>Lock volume buttons while ringing (Android)</span>
+            </label>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={vibrate}
+                onChange={(e) => setVibrate(e.target.checked)}
+              />
+              <span>Vibrate while ringing</span>
+            </label>
+          </div>
 
           <div className="modal-footer">
             <button type="button" className="secondary-btn" onClick={onClose}>
