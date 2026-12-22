@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { AlarmClock, Download, Plus, ShieldCheck } from 'lucide-react';
+import { AlarmClock, Download, Plus, ShieldCheck, X } from 'lucide-react';
 import { Alarm } from './types/alarm';
 import { loadAlarms, saveAlarms } from './services/storage';
 import { isAndroidNative, NativeAlarm } from './services/nativeAlarm';
@@ -25,6 +25,13 @@ export const App: React.FC = () => {
     alarm: Alarm;
     dueAt: number;
   } | null>(null);
+  const [bannerDismissed, setBannerDismissed] = useState(() => {
+    try {
+      return sessionStorage.getItem('wakepulse_apk_banner_closed') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [toast, setToast] = useState<string | null>(null);
 
   const platform = Capacitor.getPlatform();
@@ -224,6 +231,39 @@ export const App: React.FC = () => {
 
   return (
     <div className="app-shell">
+      {!Capacitor.isNativePlatform() && !bannerDismissed && (
+        <div className="apk-banner" role="region" aria-label="Download Android App">
+          <img src="/icon.svg" alt="" className="apk-banner-icon" />
+          <div className="apk-banner-copy">
+            <strong>Get WakePulse for Android</strong>
+            <span>Lock-screen alarms &amp; hardware sensors</span>
+          </div>
+          <a
+            href="/wakepulse-alarm.apk"
+            download="wakepulse-alarm.apk"
+            className="apk-banner-btn"
+          >
+            <Download size={14} />
+            <span>APK</span>
+          </a>
+          <button
+            type="button"
+            className="apk-banner-close"
+            aria-label="Dismiss Android banner"
+            onClick={() => {
+              setBannerDismissed(true);
+              try {
+                sessionStorage.setItem('wakepulse_apk_banner_closed', '1');
+              } catch {
+                // Ignore storage errors
+              }
+            }}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
       <header className="hero-header">
         <div className="brand-row">
           <div className="brand-title">
@@ -251,17 +291,6 @@ export const App: React.FC = () => {
             'No active alarms scheduled'
           )}
         </div>
-
-        {!Capacitor.isNativePlatform() && (
-          <a
-            href="/wakepulse-alarm.apk"
-            download="wakepulse-alarm.apk"
-            className="apk-download-bar"
-          >
-            <Download size={15} />
-            <span>Download Android APK</span>
-          </a>
-        )}
       </header>
 
       {wakeUpCheck && (
