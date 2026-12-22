@@ -189,6 +189,30 @@ body {
   font-family: var(--font-mono);
 }
 
+.apk-download-bar {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  text-decoration: none;
+  background: var(--gradient-btn);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 6px 18px -5px rgba(109, 70, 232, 0.55);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.apk-download-bar:hover {
+  transform: translateY(-1px);
+  background: var(--gradient-btn-hover);
+}
+
 .alarm-list {
   display: flex;
   flex-direction: column;

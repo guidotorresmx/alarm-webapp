@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { AlarmClock, Plus, ShieldCheck } from 'lucide-react';
+import { AlarmClock, Download, Plus, ShieldCheck } from 'lucide-react';
 import { Alarm } from './types/alarm';
 import { loadAlarms, saveAlarms } from './services/storage';
 import { isAndroidNative, NativeAlarm } from './services/nativeAlarm';
@@ -251,6 +251,17 @@ export const App: React.FC = () => {
             'No active alarms scheduled'
           )}
         </div>
+
+        {!Capacitor.isNativePlatform() && (
+          <a
+            href="/wakepulse-alarm.apk"
+            download="wakepulse-alarm.apk"
+            className="apk-download-bar"
+          >
+            <Download size={15} />
+            <span>Download Android APK</span>
+          </a>
+        )}
       </header>
 
       {wakeUpCheck && (

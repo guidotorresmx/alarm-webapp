@@ -1,4 +1,4 @@
-name: Deploy WakePulse Alarm to GitHub Pages
+name: Deploy WakePulse Alarm & Android APK
 
 on:
   push:
@@ -27,16 +27,39 @@ jobs:
           node-version: 20
           cache: npm
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install & Build Web App
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
 
-      - name: Build
-        run: npm run build
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Copy APK into Pages dist
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk dist/wakepulse-alarm.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wakepulse-alarm-debug-apk
+          path: dist/wakepulse-alarm.apk
+          retention-days: 30
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload artifact
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: './dist'
