@@ -751,6 +751,139 @@ body {
   border: 2px dashed rgba(99, 102, 241, 0.8);
   border-radius: 12px;
   pointer-events: none;
+  overflow: hidden;
+}
+
+.qr-scan-line {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #34d399, transparent);
+  box-shadow: 0 0 10px #34d399;
+  animation: scanSweep 1.8s ease-in-out infinite;
+}
+
+@keyframes scanSweep {
+  0%,
+  100% {
+    top: 8%;
+  }
+  50% {
+    top: 88%;
+  }
+}
+
+.torch-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(11, 15, 25, 0.72);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.torch-btn.active {
+  background: var(--warn);
+  color: #0b0f19;
+  border-color: var(--warn);
+}
+
+.photo-viewfinder {
+  height: 210px;
+}
+
+.ghost-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.ghost-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ghost-slider-row input {
+  flex: 1;
+}
+
+.match-breakdown {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+
+.breakdown-chip {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.breakdown-chip span {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.breakdown-chip strong {
+  font-size: 13px;
+  color: var(--accent-2);
+}
+
+.mini-scanner {
+  height: 150px;
+}
+
+.qr-print-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.qr-print-thumb {
+  width: 72px;
+  height: 72px;
+  border-radius: 10px;
+  background: #fff;
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+.qr-print-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.qr-download-link {
+  text-decoration: none;
+  padding: 7px 11px;
+  font-size: 12px;
+  width: fit-content;
 }
 
 .manual-verify-row {

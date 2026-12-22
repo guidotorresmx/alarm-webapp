@@ -1,10 +1,13 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
+import QRCode from 'qrcode';
 import {
   Bell,
   Calculator,
   Camera as CameraIcon,
+  Download,
   QrCode,
+  ScanLine,
   Smartphone,
   Volume2,
   X,
@@ -18,6 +21,11 @@ import {
   MissionType,
 } from '../types/alarm';
 import { alarmAudio } from '../services/audio';
+import {
+  CameraStreamHandle,
+  decodeCodeFromVideo,
+  startRearCamera,
+} from '../services/qrScanner';
 
 interface Props {
   initialAlarm: Alarm | null;
@@ -65,7 +73,79 @@ export const AlarmModal: React.FC<Props> = ({
     initialAlarm?.mission ?? { ...DEFAULT_MISSIONS.shake }
   );
 
+  // QR Scan-to-Register & Printable QR state
+  const [scanningQr, setScanningQr] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [qrPreviewUrl, setQrPreviewUrl] = useState<string | null>(null);
+  const qrVideoRef = useRef<HTMLVideoElement | null>(null);
+  const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const qrStreamRef = useRef<CameraStreamHandle | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Clean up QR scanner stream when closed or unmounted
+  useEffect(() => {
+    if (!scanningQr) {
+      qrStreamRef.current?.stop();
+      qrStreamRef.current = null;
+      return;
+    }
+
+    let timer: number | null = null;
+    let active = true;
+    setScanError(null);
+
+    (async () => {
+      if (!qrVideoRef.current) return;
+      try {
+        const handle = await startRearCamera(qrVideoRef.current);
+        if (!active) {
+          handle.stop();
+          return;
+        }
+        qrStreamRef.current = handle;
+
+        timer = window.setInterval(async () => {
+          if (!qrVideoRef.current || !qrCanvasRef.current || !active) return;
+          const code = await decodeCodeFromVideo(
+            qrVideoRef.current,
+            qrCanvasRef.current
+          );
+          if (code) {
+            setMission((prev) =>
+              prev.type === 'qr' ? { ...prev, expectedValue: code } : prev
+            );
+            setScanningQr(false);
+          }
+        }, 250);
+      } catch {
+        setScanError('Camera unavailable — enter the code manually.');
+        setScanningQr(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+      if (timer !== null) window.clearInterval(timer);
+      qrStreamRef.current?.stop();
+      qrStreamRef.current = null;
+    };
+  }, [scanningQr]);
+
+  // Generate printable QR preview whenever expectedValue changes
+  useEffect(() => {
+    if (mission.type !== 'qr' || !mission.expectedValue.trim()) {
+      setQrPreviewUrl(null);
+      return;
+    }
+    QRCode.toDataURL(mission.expectedValue.trim(), {
+      width: 220,
+      margin: 2,
+      color: { dark: '#0b0f19', light: '#ffffff' },
+    })
+      .then(setQrPreviewUrl)
+      .catch(() => setQrPreviewUrl(null));
+  }, [mission]);
 
   const toggleDay = (dayIndex: number) => {
     setDays((prev) =>
@@ -77,6 +157,7 @@ export const AlarmModal: React.FC<Props> = ({
 
   const selectMissionType = (type: MissionType) => {
     if (mission.type === type) return;
+    setScanningQr(false);
     setMission({ ...DEFAULT_MISSIONS[type] });
   };
 
@@ -109,6 +190,7 @@ export const AlarmModal: React.FC<Props> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setScanningQr(false);
     const alarm: Alarm = {
       id: initialAlarm?.id ?? `alarm-${Date.now()}`,
       time,
@@ -280,18 +362,67 @@ export const AlarmModal: React.FC<Props> = ({
                   placeholder="Bathroom Mirror QR"
                 />
               </div>
+
               <div className="form-group">
                 <label>Expected QR / Barcode Value</label>
-                <input
-                  type="text"
-                  className="text-input"
-                  value={mission.expectedValue}
-                  onChange={(e) =>
-                    setMission({ ...mission, expectedValue: e.target.value })
-                  }
-                  placeholder="WAKEPULSE-BATHROOM-01"
-                />
+                <div className="sound-row">
+                  <input
+                    type="text"
+                    className="text-input"
+                    value={mission.expectedValue}
+                    onChange={(e) =>
+                      setMission({ ...mission, expectedValue: e.target.value })
+                    }
+                    placeholder="WAKEPULSE-BATHROOM-01"
+                  />
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    onClick={() => setScanningQr((s) => !s)}
+                  >
+                    <ScanLine size={15} />
+                    {scanningQr ? 'Stop' : 'Scan'}
+                  </button>
+                </div>
               </div>
+
+              {scanError && <p className="error-text">{scanError}</p>}
+
+              {scanningQr && (
+                <div className="camera-frame mini-scanner">
+                  <video
+                    ref={qrVideoRef}
+                    playsInline
+                    muted
+                    className="camera-video"
+                  />
+                  <canvas ref={qrCanvasRef} hidden />
+                  <div className="qr-reticle">
+                    <div className="qr-scan-line" />
+                  </div>
+                </div>
+              )}
+
+              {qrPreviewUrl && (
+                <div className="qr-print-row">
+                  <img
+                    src={qrPreviewUrl}
+                    alt="Printable QR Code"
+                    className="qr-print-thumb"
+                  />
+                  <div className="qr-print-info">
+                    <span>Print or save this QR to place across the room.</span>
+                    <a
+                      href={qrPreviewUrl}
+                      download={`${mission.targetLabel || 'wakepulse-qr'}.png`}
+                      className="secondary-btn qr-download-link"
+                    >
+                      <Download size={14} />
+                      Download QR PNG
+                    </a>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -311,7 +442,8 @@ export const AlarmModal: React.FC<Props> = ({
               </div>
               <div className="form-row">
                 <label>
-                  Match Threshold: {Math.round(mission.similarityThreshold * 100)}%
+                  Match Threshold:{' '}
+                  {Math.round(mission.similarityThreshold * 100)}%
                 </label>
                 <input
                   type="range"
